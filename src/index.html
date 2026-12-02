@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Дом ТВ</title>
+<link rel="stylesheet" href="style.css">
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+<object id="player" type="application/avplayer"></object>
+
+<div id="banner" class="banner hidden">
+  <div class="b-title" id="bTitle">Открыть на ТВ?</div>
+  <div class="b-text" id="bText"></div>
+  <div class="b-keys" id="bKeys"><b>OK</b> — открыть · <b>BACK</b> — отмена</div>
+</div>
+
+<div id="app">
+  <section id="s-clock" class="section">
+    <div id="clockBox">
+      <div class="c-left">
+        <svg class="analog" id="cAnalog" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="100" cy="100" r="94" fill="none" stroke="#dfe3fa" stroke-width="4"/>
+          <g id="aTicks"></g>
+          <line id="hH" x1="100" y1="100" x2="100" y2="54" stroke="#f3f5ff" stroke-width="8" stroke-linecap="round"/>
+          <line id="hM" x1="100" y1="100" x2="100" y2="26" stroke="#f3f5ff" stroke-width="5" stroke-linecap="round"/>
+          <line id="hS" x1="100" y1="112" x2="100" y2="20" stroke="#ff9f6e" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="100" cy="100" r="6" fill="#f3f5ff"/>
+        </svg>
+        <div class="time" id="cTime">--:--</div>
+        <div class="date" id="cDate">—</div>
+      </div>
+      <div class="w-week" id="days"><div class="ww-title">По дням</div><div id="daysList"></div></div>
+      <div class="w-card">
+        <div class="w-main"><span class="w-icon" id="wIcon"></span><span class="w-temp" id="wNowT">—</span><div class="w-det" id="wDetails"></div></div>
+        <div class="w-text" id="wNowText">—</div>
+        <div class="w-tom" id="wTom"></div>
+        <div class="w-sun" id="wSun"></div>
+        <div class="w-city">Санкт-Петербург <span id="wStale"></span></div>
+      </div>
+      <div class="hourly" id="hourly"></div>
+      <div class="rates" id="rates"></div>
+      <div class="r-stale" id="rStale"></div>
+      <div class="hol" id="hol"></div>
+    </div>
+  </section>
+
+  <section id="s-fire" class="section hidden">
+    <div id="fireBox">
+      <video id="fireVideo" loop preload="none"></video>
+      <canvas id="fireCanvas" width="960" height="540"></canvas>
+      <svg class="logs" viewBox="0 0 1000 280" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5a3520"/><stop offset="0.3" stop-color="#3a2112"/>
+            <stop offset="0.7" stop-color="#1e1009"/><stop offset="1" stop-color="#0a0503"/>
+          </linearGradient>
+          <radialGradient id="ring" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#d4a66a"/><stop offset="0.55" stop-color="#a87444"/>
+            <stop offset="0.85" stop-color="#6b4426"/><stop offset="1" stop-color="#2a170b"/>
+          </radialGradient>
+          <radialGradient id="coal" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#ffb347"/><stop offset="0.45" stop-color="#e8590c"/><stop offset="1" stop-color="#2a0702"/>
+          </radialGradient>
+        </defs>
+        <!-- угли -->
+        <ellipse cx="500" cy="256" rx="440" ry="26" fill="#160502"/>
+        <ellipse cx="300" cy="250" rx="70" ry="14" fill="url(#coal)"/>
+        <ellipse cx="470" cy="258" rx="90" ry="16" fill="url(#coal)"/>
+        <ellipse cx="650" cy="252" rx="75" ry="13" fill="url(#coal)"/>
+        <ellipse cx="800" cy="257" rx="55" ry="11" fill="url(#coal)"/>
+        <ellipse cx="170" cy="257" rx="45" ry="10" fill="url(#coal)"/>
+      </svg>
+      <audio id="fireSound" src="fire.wav" loop preload="none"></audio>
+      <div class="fire-clock" id="fireClock"><span id="fireTime">--:--</span><span id="fireTemp"></span></div>
+      <div class="fire-sound" id="fireSoundLabel"></div>
+    </div>
+  </section>
+
+  <section id="s-sys" class="section hidden">
+    <h2>Монитор</h2>
+    <div class="sys-row">
+      <div class="sys-card"><div class="sys-label">Оперативная память, занято</div><div class="sys-hero" id="sysRamVal">—</div>
+        <div class="sys-meta" id="sysRamMeta">—</div><canvas id="sysChart" width="490" height="110"></canvas></div>
+      <div class="sys-card"><div class="sys-label">Внутренняя память, занято</div><div class="sys-hero" id="sysStVal">—</div>
+        <div class="sys-meta" id="sysStMeta">—</div><div class="sys-bar"><div class="sys-fill" id="sysStBar"></div></div></div>
+      <div class="sys-card"><div class="sys-label">Состояние</div><div class="sys-status" id="sysStatus"></div><ul class="sys-tips" id="sysTips"></ul></div>
+    </div>
+    <div class="sys-apps"><div class="sys-label">Запущенные приложения <span id="sysAppsCount"></span></div><ul id="sysApps"><li class="muted">—</li></ul></div>
+  </section>
+
+  <section id="s-speed" class="section hidden">
+    <h2>Тест скорости</h2>
+    <div class="sp-row">
+      <div class="sp-cell"><div class="sp-label">Пинг</div><div class="sp-val" id="spPing">—</div><div class="sp-unit">мс</div></div>
+      <div class="sp-cell"><div class="sp-label">Скачивание</div><div class="sp-val" id="spDown">—</div><div class="sp-unit">Мбит/с</div></div>
+      <div class="sp-cell"><div class="sp-label">Отдача</div><div class="sp-val" id="spUp">—</div><div class="sp-unit">Мбит/с</div></div>
+    </div>
+    <div class="sp-status" id="spStatus">Нажмите OK, чтобы начать замер</div>
+    <table class="hist" id="spHist"></table>
+  </section>
+
+  <section id="s-send" class="section hidden">
+    <h2>На ТВ</h2>
+    <div class="snd-info">Канал: <b id="sndTopic">—</b> · <span id="sndState">—</span></div>
+    <div class="snd-hint">Отправка: на Маке — <b>natv ссылка</b>; на iPhone — «Поделиться» → «На ТВ»</div>
+    <ul class="snd-log" id="sndLog"><li class="muted">пока ничего не приходило</li></ul>
+  </section>
+
+  <section id="s-photo" class="section hidden">
+    <img id="photoImg" alt="">
+    <div class="ph-msg" id="phMsg">Загружаю фото…</div>
+    <div class="ph-over" id="phOver"><span id="phTime">--:--</span><span id="phTemp"></span></div>
+  </section>
+
+  <footer id="foot">
+    <div class="tabs">
+      <span class="tab active" data-s="clock">Часы</span>
+      <span class="tab" data-s="fire">Камин</span>
+      <span class="tab" data-s="photo">Фото</span>
+      <span class="tab" data-s="sys">Монитор</span>
+      <span class="tab" data-s="speed">Скорость</span>
+      <span class="tab" data-s="send">На ТВ</span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="diag" id="diag"></div>
+  </footer>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/clock.js"></script>
+<script src="js/speed.js"></script>
+<script src="js/sendto.js"></script>
+<script src="js/fire.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/sysmon.js"></script>
+<script src="js/tv.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

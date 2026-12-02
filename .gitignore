@@ -1,0 +1,8 @@
+# Сборка
+*.wgt
+# Секреты подставляются build.sh во временную папку — в src их быть не должно
+src/js/config.js
+# macOS
+.DS_Store
+# Рабочий журнал агента
+.superpowers/

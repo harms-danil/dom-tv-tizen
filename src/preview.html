@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- Только для отладки в браузере на Маке: экран ТВ 1920×1080, уменьшенный под окно. В сборку не входит (build.sh копирует файлы поимённо). -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Дом ТВ — просмотр</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  #tv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; }
+  #hint { position: absolute; right: 8px; bottom: 6px; font: 12px -apple-system, sans-serif; color: #777; }
+</style>
+</head>
+<body>
+<iframe id="tv" src="index.html"></iframe>
+<div id="hint">кликните по экрану, затем ← → ↑ ↓ Enter (OK) · Esc (BACK)</div>
+<script>
+  var tv = document.getElementById('tv');
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    tv.style.transform = 'scale(' + s + ')';
+    tv.style.left = Math.round((window.innerWidth - 1920 * s) / 2) + 'px';
+    tv.style.top = Math.round((window.innerHeight - 1080 * s) / 2) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  // Esc на Маке = BACK пульта (10009); остальные клавиши (стрелки, Enter=13) совпадают с пультом.
+  tv.addEventListener('load', function () {
+    tv.contentWindow.document.addEventListener('keydown', function (e) {
+      if (e.keyCode === 27) {
+        var ev = new Event('keydown'); Object.defineProperty(ev, 'keyCode', { value: 10009 });
+        tv.contentWindow.document.dispatchEvent(ev);
+      }
+    });
+    tv.contentWindow.focus();
+  });
+</script>
+</body>
+</html>
