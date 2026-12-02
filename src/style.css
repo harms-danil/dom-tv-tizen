@@ -1,0 +1,224 @@
+/* Tizen 2.4 WebKit: без CSS-переменных, flex только с -webkit- префиксом рядом. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0c0c0c; color: #f2f2f2;
+  font-family: "SamsungOne", "Samsung Sans", Arial, sans-serif; }
+.hidden { display: none !important; }
+.muted, .stale { color: #8a8a8a; }
+#player { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; z-index: 5; }
+#app { position: relative; width: 1920px; height: 1080px; padding: 60px 90px 40px; }
+.section { height: 900px; }
+h2 { font-size: 48px; font-weight: 600; margin-bottom: 36px; }
+
+/* Фон по времени суток (вариант А). Тёмные тона — белый текст читается, экран не выгорает. */
+#app { background: #0b1026; color: #f3f5ff; -webkit-transition: background 2s; }
+#app.p-night   { background: #0b1026; background: -webkit-linear-gradient(top, #070b1d 0%, #151c44 100%); background: linear-gradient(to bottom, #070b1d 0%, #151c44 100%); }
+#app.p-morning { background: #2a2350; background: -webkit-linear-gradient(top, #1c1d45 0%, #5a3b5e 100%); background: linear-gradient(to bottom, #1c1d45 0%, #5a3b5e 100%); }
+#app.p-day     { background: #0f3554; background: -webkit-linear-gradient(top, #0b2a45 0%, #1c5476 100%); background: linear-gradient(to bottom, #0b2a45 0%, #1c5476 100%); }
+#app.p-evening { background: #1a1440; background: -webkit-linear-gradient(top, #120f33 0%, #47264f 100%); background: linear-gradient(to bottom, #120f33 0%, #47264f 100%); }
+
+/* Экран-часы: карточки (вариант В) */
+#clockBox { position: relative; height: 880px; }
+.c-left { position: absolute; left: 0; top: 60px; }
+.time { font-size: 250px; font-weight: 300; line-height: 1; letter-spacing: -6px; }
+.date { font-size: 54px; color: #b9c0e6; margin-top: 14px; }
+.w-card { position: absolute; right: 0; top: 70px; width: 620px; padding: 36px 44px; border-radius: 28px;
+  background: #1b2147; background: rgba(255, 255, 255, 0.08); }
+.w-main { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.w-icon { width: 130px; height: 130px; margin-right: 26px; }
+.w-icon svg { width: 130px; height: 130px; }
+.w-temp { font-size: 120px; font-weight: 300; line-height: 1; }
+.w-text { font-size: 42px; margin-top: 18px; }
+.w-tom { font-size: 32px; color: #b9c0e6; margin-top: 12px; }
+.w-sun { font-size: 30px; color: #dfe3fa; margin-top: 14px; white-space: nowrap; }
+.s-ico { display: inline-block; width: 34px; height: 34px; vertical-align: -6px; margin-right: 10px; }
+.s-ico svg { width: 34px; height: 34px; }
+.s-gap { margin-left: 34px; }
+.w-city { font-size: 26px; color: #8e96c4; margin-top: 16px; }
+/* Почасовой прогноз — середина экрана */
+.hourly { position: absolute; left: 0; right: 0; top: 540px; display: -webkit-flex; display: flex;
+  border-top: 1px solid #3a4170; border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 26px; }
+.h-slot { -webkit-flex: 1; flex: 1; text-align: center; }
+.h-hour { font-size: 28px; color: #b9c0e6; }
+.h-icon { width: 76px; height: 76px; margin: 10px auto 6px; }
+.h-icon svg { width: 76px; height: 76px; }
+.h-temp { font-size: 40px; font-weight: 300; }
+
+/* Курсы — тихая строка внизу */
+.rates { position: absolute; left: 0; bottom: 40px; display: -webkit-flex; display: flex; }
+.r-tile { margin-right: 56px; white-space: nowrap; }
+.r-code { display: inline; font-size: 26px; color: #8e96c4; margin-right: 10px; }
+.r-val { display: inline; font-size: 30px; color: #dfe3fa; }
+.r-d { font-size: 22px; margin-left: 8px; }
+.r-d.up { color: #7fe0a6; } .r-d.down { color: #ff9f9f; }
+.r-stale { position: absolute; right: 0; bottom: 44px; font-size: 22px; color: #8e96c4; }
+
+/* Скорость */
+.sp-row { display: -webkit-flex; display: flex; }
+.sp-cell { -webkit-flex: 1; flex: 1; background: #1b2147; background: rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 30px 36px; margin-right: 28px; }
+.sp-cell:last-child { margin-right: 0; }
+.sp-label { font-size: 28px; color: #a8a8a8; }
+.sp-val { font-size: 120px; font-weight: 600; line-height: 1.15; }
+.sp-unit { font-size: 26px; color: #a8a8a8; }
+.sp-status { font-size: 40px; margin: 34px 0 26px; }
+.sp-status .ok { color: #0aac23; } .sp-status .warn { color: #fbb315; } .sp-status .bad { color: #dc3c3d; }
+.hist { border-collapse: collapse; font-size: 28px; color: #a8a8a8; }
+.hist td { padding: 8px 40px 8px 0; border-bottom: 1px solid #2a2a2a; }
+
+/* На ТВ */
+.snd-info { font-size: 32px; margin-bottom: 12px; }
+.snd-hint { font-size: 28px; color: #a8a8a8; margin-bottom: 26px; }
+.snd-log { list-style: none; }
+.snd-log li { font-size: 28px; padding: 12px 0; border-bottom: 1px solid #2a2a2a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snd-log .t { color: #8a8a8a; margin-right: 22px; }
+.snd-log .r { color: #8a8a8a; margin-left: 22px; }
+
+/* Плашка */
+.banner { position: absolute; left: 260px; top: 50px; width: 1400px; z-index: 10; background: #1d2b3b;
+  border: 2px solid #338ced; border-radius: 18px; padding: 30px 40px; }
+.b-title { font-size: 30px; color: #a8c8f0; }
+.b-text { font-size: 38px; margin: 12px 0 16px; word-wrap: break-word; }
+.b-keys { font-size: 28px; color: #a8a8a8; }
+.b-keys b { color: #f2f2f2; }
+
+/* Низ */
+footer { position: absolute; left: 90px; right: 90px; bottom: 36px; display: -webkit-flex; display: flex;
+  -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center; }
+.tab { font-size: 30px; color: #8a8a8a; padding: 10px 26px; border-radius: 30px; margin-right: 10px; }
+.tab.active { background: #338ced; color: #0c0c0c; font-weight: 600; }
+.keys { font-size: 22px; color: #6f6f6f; margin-left: 24px; }
+.diag { font-size: 20px; color: #6f6f6f; }
+/* На экране-часах заставка ТВ отключена — никаких ярких статичных плашек: панель гаснет. */
+#foot.quiet .tab, #foot.quiet .keys, #foot.quiet .diag { color: #474e7c; }
+#foot.quiet .tab.active { background: #1d2350; color: #5d6494; font-weight: 400; }
+
+/* Камин: огонь во весь экран. Canvas 160×90 растягивается до 1920×1080 — сглаживание при увеличении
+   и даёт «мягкий» огонь (filter: blur на Tizen 2.4 не используем — дорого). */
+#fireBox { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; overflow: hidden; }
+#fireCanvas { position: absolute; left: 0; top: -120px; width: 1920px; height: 1080px; }
+.logs { position: absolute; left: 460px; bottom: 92px; width: 1000px; height: 280px; }
+#fireVideo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; background: #000; }
+#fireBox.video #fireVideo { display: block; }
+#fireBox.video #fireCanvas, #fireBox.video .logs { display: none; }
+.fire-clock { position: absolute; right: 120px; top: 90px; font-size: 72px; font-weight: 300; color: #a8642a; }
+.fire-clock.off { display: none; }
+.fire-sound { position: absolute; right: 120px; top: 180px; font-size: 26px; color: #6a4028; }
+.fire-sound.off { display: none; }
+#foot.gone { display: none; } /* меню во всех разделах прячется через 10 с, OK возвращает */
+#foot.quiet.fire .tab, #foot.quiet.fire .keys, #foot.quiet.fire .diag { color: #4a2c1c; }
+#foot.quiet.fire .tab.active { background: #1c0e06; color: #6a4028; }
+
+/* Фото — слайд-шоу из папки приложения на Яндекс Диске */
+#s-photo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; }
+#photoImg { position: absolute; display: block; }
+.ph-msg { position: absolute; left: 0; right: 0; top: 470px; text-align: center; font-size: 40px; color: #b9c0e6; }
+.ph-over { position: absolute; right: 70px; bottom: 130px; font-size: 44px; color: #ffffff; padding: 10px 24px;
+  border-radius: 16px; background: #000000; background: rgba(0, 0, 0, 0.35); }
+#phTemp { margin-left: 20px; color: #dfe3fa; }
+.ph-over.off { display: none; }  /* прячется вместе с меню */
+#phInt { font-size: 24px; color: #b9c0e6; margin-top: 4px; text-align: right; }
+
+/* Меню (вариант А): вкладки слева, плашки настроек режима справа; сбои — одной строкой над меню. */
+.chips { display: -webkit-flex; display: flex; }
+.chip { font-size: 24px; color: #c9cff0; border: 2px solid #3a4170; border-radius: 16px; padding: 6px 18px;
+  margin-left: 16px; white-space: nowrap; background: #0c0c0c; background: rgba(0, 0, 0, 0.35); }
+.chip b { color: #ffffff; margin-left: 6px; }
+#foot.quiet .chip { color: #8e96c4; border-color: #2c3260; }
+#foot.quiet .chip b { color: #c9cff0; }
+#foot.quiet.fire .chip { color: #a8642a; border-color: #4a2c1c; }
+#foot.quiet.fire .chip b { color: #e3a06a; }
+.diag, #foot.quiet .diag, #foot.quiet.fire .diag { position: absolute; right: 0; bottom: 70px; font-size: 22px; color: #ff9f9f; }
+.fire-sound { display: none !important; }   /* настройки камина теперь в плашках меню */
+/* Время в «Фото» — там же, где в «Камине»: справа сверху */
+.ph-over { top: 90px; right: 120px; bottom: auto; font-size: 72px; font-weight: 300; }
+#phTemp { font-size: 44px; }
+
+/* Фон под раздел меняется сразу вместе с кнопками (body.s-*): в камине и фото — чёрный, без синего градиента. */
+body.s-fire #app, body.s-photo #app { background-image: none; background-color: #000000; -webkit-transition: none; transition: none; }
+/* Меню одной высоты во всех разделах (без плашек оно было ниже — «На ТВ»). */
+#foot { height: 64px; }
+/* Время и температура в «Камине» — как в «Фото», цвет каминный. */
+.fire-clock { top: 90px; right: 120px; font-size: 72px; font-weight: 300; padding: 10px 24px; border-radius: 16px;
+  background: #000000; background: rgba(0, 0, 0, 0.35); }
+#fireTemp { margin-left: 20px; font-size: 44px; color: #c98a5a; }
+/* Время с температурой в «Камине» и «Фото» — в рамке, как плашки меню. */
+.fire-clock, .ph-over { border: 2px solid #3a4170; border-radius: 18px; padding: 6px 24px; }
+.fire-clock { border-color: #4a2c1c; }
+
+/* Главная: подробная погода, прогноз по дням, праздники (включаются ↑↓ + OK) */
+.w-det { font-size: 26px; color: #b9c0e6; margin-top: 12px; white-space: nowrap; }
+.days { display: -webkit-flex; display: flex; margin-top: 26px; }
+.d-slot { width: 170px; text-align: center; }
+.d-dow { font-size: 26px; color: #b9c0e6; }
+.d-icon { width: 52px; height: 52px; margin: 4px auto; }
+.d-icon svg { width: 52px; height: 52px; }
+.d-t { font-size: 28px; }
+.hol { position: absolute; right: 0; bottom: 40px; font-size: 30px; color: #dfe3fa; }
+.r-stale { bottom: 90px; }
+.chip.sel { border-color: #8e96c4; color: #ffffff; }
+#foot.quiet .chip.sel { border-color: #8e96c4; color: #ffffff; }
+/* Активная вкладка одной толщины во всех разделах — иначе жирный текст расширяет её и вкладки справа съезжают. */
+.tab.active { font-weight: 400; }
+/* С «Подробно» карточка погоды выше — ужимаем отступы и опускаем почасовой прогноз, чтобы не наезжали. */
+.w-card { padding: 26px 40px; }
+.hourly { top: 560px; }
+/* «Подробно» — столбик справа от температуры в карточке погоды. */
+.w-det { margin: 0 0 0 auto; text-align: right; font-size: 24px; line-height: 1.4; white-space: nowrap; }
+/* «По дням» — карточка между часами и погодой (часы не уменьшаем: справа от них ~440 px свободно). */
+.w-week { position: absolute; left: 660px; top: 70px; width: 400px; padding: 24px 36px; border-radius: 28px;
+  background: #1b2147; background: rgba(255, 255, 255, 0.08); }
+.ww-title { font-size: 26px; color: #8e96c4; margin-bottom: 6px; }
+.ww-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 58px; }
+.ww-dow { width: 64px; font-size: 30px; color: #b9c0e6; }
+.ww-icon { width: 48px; height: 48px; }
+.ww-icon svg { width: 48px; height: 48px; }
+.ww-t { margin-left: auto; font-size: 32px; }
+/* Карточки «По дням» и погоды — одной высоты. */
+.w-card, .w-week { height: 400px; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.ww-row { height: 62px; }
+
+/* Главная: вид времени (tm-*) и шрифт (f-*) — классы на #clockBox */
+.analog { display: none; width: 300px; height: 300px; }
+.tm-analog .analog { display: block; }
+.tm-analog .time { display: none; }
+.tm-hms .time { font-size: 200px; letter-spacing: -4px; }
+.time .sec { font-size: 90px; letter-spacing: 0; margin-left: 14px; color: #b9c0e6; }
+.f-regular .time { font-weight: 300; }
+/* Контурный: только обводка цифр (text-stroke есть в WebKit 2016), секунды — тоже контуром. */
+.f-outline .time { font-weight: 300; color: transparent; -webkit-text-stroke: 3px #f3f5ff; }
+.f-outline .time .sec { color: transparent; -webkit-text-stroke: 2px #b9c0e6; }
+/* Время + дата по центру высоты карточек (130–530 на экране) во всех видах: ЧЧ:ММ, с секундами, стрелки. */
+.c-left { top: 70px; height: 400px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: center; justify-content: center; }
+/* У крупных цифр сверху «воздух» строки — поднимаем цифровые виды на 14 px, чтобы центр совпал с карточками. */
+.tm-hm .c-left, .tm-hms .c-left { top: 56px; }
+/* Циферблат по центру строки с датой (ширина колонки = ширина даты). */
+.analog { -webkit-align-self: center; align-self: center; }
+
+/* «Монитор» — память ТВ и запущенные приложения. Карточки непрозрачные: под ними рисуется canvas-график. */
+.sys-row { display: -webkit-flex; display: flex; }
+.sys-card { -webkit-flex: 1; flex: 1; height: 360px; margin-right: 28px; padding: 26px 32px; border-radius: 22px; background: #1b2147;
+  -webkit-box-sizing: border-box; box-sizing: border-box; overflow: hidden; }
+.sys-card:last-child { margin-right: 0; }
+.sys-label { font-size: 26px; color: #b9c0e6; }
+.sys-hero { font-size: 96px; font-weight: 300; line-height: 1.1; margin: 6px 0 2px; }
+.sys-meta { font-size: 24px; color: #b9c0e6; }
+#sysChart { display: block; width: 490px; height: 110px; margin-top: 16px; }
+.sys-bar { height: 26px; background: #2a3160; border-radius: 4px; margin-top: 40px; overflow: hidden; }
+.sys-fill { height: 100%; width: 0; background: #338ced; }
+.sys-status { font-size: 34px; margin-top: 14px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.sys-status .ico { display: inline-block; width: 44px; height: 44px; border-radius: 22px; text-align: center; line-height: 44px;
+  font-size: 28px; margin-right: 16px; color: #101010; }
+.s-good .ico { background: #0aac23; } .s-warning .ico { background: #fbb315; } .s-critical .ico { background: #dc3c3d; color: #ffffff; }
+.sys-tips { list-style: none; margin-top: 12px; }
+.sys-tips li { font-size: 23px; line-height: 1.35; color: #dfe3fa; padding: 4px 0; }
+.sys-apps { margin-top: 28px; height: 330px; padding: 22px 32px; border-radius: 22px; background: #1b2147;
+  -webkit-box-sizing: border-box; box-sizing: border-box; overflow: hidden; }
+.sys-apps ul { list-style: none; margin-top: 8px; }
+.sys-apps li { font-size: 26px; padding: 8px 0; border-bottom: 1px solid #2c3260; white-space: nowrap; overflow: hidden; }
+.sys-apps li.sys { color: #8e96c4; }
+.sys-id { font-size: 20px; color: #8e96c4; margin-left: 12px; }
+/* Курсы и праздники — ниже, к самому меню; строка сбоев — выше них, чтобы не перекрывала. */
+.rates, .hol { bottom: -12px; }
+.r-stale { bottom: 36px; }
+.diag, #foot.quiet .diag, #foot.quiet.fire .diag { bottom: 150px; }
+.sys-apps { height: 300px; }

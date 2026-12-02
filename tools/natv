@@ -1,0 +1,18 @@
+#!/bin/bash
+# natv — отправить ссылку или текст на телевизор («Дом ТВ» должен быть открыт).
+#   natv https://youtu.be/dQw4w9WgXcQ
+#   natv                 # без аргументов — берёт из буфера обмена
+set -euo pipefail
+
+TOPIC_FILE="$HOME/.config/dom-tv/topic"
+[ -s "$TOPIC_FILE" ] || { echo "нет канала: $TOPIC_FILE (создаётся при первом ./build.sh)" >&2; exit 1; }
+TOPIC="$(tr -d '[:space:]' < "$TOPIC_FILE")"
+
+MSG="$*"
+[ -n "$MSG" ] || MSG="$(pbpaste 2>/dev/null || true)"
+MSG="$(printf '%s' "$MSG" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+[ -n "$MSG" ] || { echo "нечего отправлять: передайте ссылку аргументом или скопируйте её" >&2; exit 1; }
+
+# Через stdin: иначе сообщение, начинающееся с @, curl прочитал бы как путь к файлу и отправил его содержимое.
+printf '%s' "$MSG" | curl -fsS -o /dev/null --data-binary @- "https://ntfy.sh/$TOPIC"
+echo "отправлено на ТВ: $MSG"
