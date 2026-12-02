@@ -1,5 +1,4 @@
-# Ролики и звуки камина — через Git LFS
-src/video/*.mp4 filter=lfs diff=lfs merge=lfs -text
-src/*.wav filter=lfs diff=lfs merge=lfs -text
-src/video/*.mp4 !text !filter !merge !diff
-src/*.wav !text !filter !merge !diff
+# Ролики и звуки камина — обычные двоичные файлы (без Git LFS)
+*.mp4 binary
+*.wav binary
+*.png binary

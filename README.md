@@ -34,7 +34,7 @@ node --test test/              # только тесты
 | `~/.config/dom-tv/topic` | имя канала ntfy для «На ТВ» (создаётся `build.sh` сам) |
 | `~/.config/dom-tv/yadisk-token` | ключ Яндекс Диска с доступом только к папке приложения |
 
-Отладка в браузере на Маке: `python3 -m http.server 8765 --directory src` → http://localhost:8765/preview.html (Enter = OK, Esc = BACK).
+Отладка в браузере на Маке: `python3 -m http.server 8765 --directory src` (или конфигурация `dom-tv-preview` из `.claude/launch.json`) → http://localhost:8765/preview.html (Enter = OK, Esc = BACK).
 
 ## Документация
 
