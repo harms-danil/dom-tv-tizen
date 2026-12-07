@@ -15,7 +15,7 @@
   var DAYS_SHOWN = 5;
   var HOURLY_SLOTS = 8;
   var ORDER = ['clock', 'fire', 'photo', 'sys', 'speed', 'send'];
-  var KEY = Tv.KEY, PLAY_KEYS = Tv.PLAY_KEYS;   // коды кнопок пульта — свои у каждой платформы (platform/*/js/tv.js)
+  var KEY = Tv.KEY;   // коды кнопок пульта — свои у каждой платформы (platform/*/js/tv.js)
 
   var App = window.App = {};
   var sections = {}, cur = null, diagState = {}, diagOrder = [];
@@ -787,7 +787,11 @@
       return h;
     },
     updown: function (dir) {
-      if (photoFree) { if (dir < 0) photoPrev(); else photoNext(); return; }
+      if (photoFree) {
+        if (now() - photoListAt >= PHOTO_LIST_MS) loadPhotoList();   // таймер стоит — список (и ссылки превью) обновляем здесь
+        if (dir < 0) photoPrev(); else photoNext();
+        return;
+      }
       photoSel = (photoSel + dir + PHOTO_ITEMS.length) % PHOTO_ITEMS.length;
       App.hints();
     },
@@ -811,13 +815,15 @@
         photoOrder = Photos.ORDERS[(Photos.ORDERS.indexOf(photoOrder) + 1) % Photos.ORDERS.length];
         store('domtv.photoOrder', photoOrder);
         photoHist.cut();                         // «вперёд» по старой истории — уже не тот порядок
-        if (photoOrder === 'seq') sequencer.from(photoCur);   // по порядку — от текущего фото
+        if (photoOrder === 'seq') sequencer.from(photoHist.list[photoHist.pos] || photoCur);   // от текущего (или ещё грузящегося) фото
       }
       photoTimerRestart();
       App.hints();
     },
-    play: function () {
-      photoPaused = !photoPaused;
+    /* how: 'toggle' — ⏯, 'play' — ▶ (продолжить), 'pause' — ⏸. В ручном режиме слайд-шоу и так стоит — кнопку не трогаем. */
+    play: function (how) {
+      if (photoFree) return;
+      photoPaused = how === 'toggle' ? !photoPaused : how === 'pause';
       photoTimerRestart();
       App.hints();
     }
@@ -838,7 +844,9 @@
       menuShow();
     }
     else if ((k === KEY.UP || k === KEY.DOWN) && sections[cur] && sections[cur].updown) { sections[cur].updown(k === KEY.UP ? -1 : 1); menuShow(); }
-    else if (PLAY_KEYS.indexOf(k) >= 0 && sections[cur] && sections[cur].play) { sections[cur].play(); menuShow(); }
+    else if ((k === KEY.PLAY_PAUSE || k === KEY.PLAY || k === KEY.PAUSE) && sections[cur] && sections[cur].play) {
+      sections[cur].play(k === KEY.PLAY ? 'play' : k === KEY.PAUSE ? 'pause' : 'toggle'); menuShow();
+    }
     else if (k === KEY.BACK) { if (sections[cur] && sections[cur].leave) sections[cur].leave(); Tv.exit(); }
   });
 
@@ -847,7 +855,7 @@
     if (document.hidden) {
       if (Tv.Player.active) stopPlayer();
       if (cur && sections[cur].leave) sections[cur].leave();
-    } else if (cur && sections[cur].enter) sections[cur].enter();
+    } else if (cur && sections[cur].enter) { sections[cur].enter(); App.hints(); menuShow(); }   // enter мог сбросить режим раздела
   });
 
   /* ---------- старт ---------- */

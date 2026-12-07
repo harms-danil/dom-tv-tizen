@@ -6,8 +6,8 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const API = ['KEY', 'PLAY_KEYS', 'screensaver', 'launchYouTube', 'openBrowser', 'Player', 'exit', 'memory', 'storage', 'apps'];
-const KEYS = ['LEFT', 'UP', 'RIGHT', 'DOWN', 'OK', 'BACK'];
+const API = ['KEY', 'screensaver', 'launchYouTube', 'openBrowser', 'Player', 'exit', 'memory', 'storage', 'apps'];
+const KEYS = ['LEFT', 'UP', 'RIGHT', 'DOWN', 'OK', 'BACK', 'PLAY_PAUSE', 'PLAY', 'PAUSE'];
 
 for (const name of fs.readdirSync(path.join(ROOT, 'platform'))) {
   const file = path.join(ROOT, 'platform', name, 'js', 'tv.js');
@@ -20,7 +20,6 @@ for (const name of fs.readdirSync(path.join(ROOT, 'platform'))) {
     assert.equal(Tv.NAME, name);
     for (const k of API) assert.ok(Tv[k] !== undefined, `нет Tv.${k}`);
     for (const k of KEYS) assert.equal(typeof Tv.KEY[k], 'number', `нет Tv.KEY.${k}`);
-    assert.ok(Array.isArray(Tv.PLAY_KEYS));
     // без телевизора — «нет данных», а не исключение
     assert.equal(Tv.memory(), null);
     let st, apps; Tv.storage(v => { st = v; }); Tv.apps(v => { apps = v; });

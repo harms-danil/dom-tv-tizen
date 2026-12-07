@@ -1,5 +1,5 @@
 /* Платформа Samsung Tizen: всё, что зависит от телевизора. Общий код (src/js/app.js) зовёт только Tv.*.
-   У каждой платформы (platform/<имя>/js/tv.js) тот же набор: KEY, PLAY_KEYS, screensaver, launchYouTube,
+   У каждой платформы (platform/<имя>/js/tv.js) тот же набор: KEY, screensaver, launchYouTube,
    openBrowser, Player, exit, memory, storage, apps — test/platform.test.js это проверяет. ES5. */
 (function (root) {
   'use strict';
@@ -7,8 +7,7 @@
   M.NAME = 'tizen';
 
   /* Пульт Samsung. ⏯ / ▶ / ⏸ приходят, только если их зарегистрировать (привилегия tv.inputdevice). */
-  M.KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009 };
-  M.PLAY_KEYS = [10252, 415, 19];
+  M.KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19 };
   function hasW() { return typeof webapis !== 'undefined'; }
   function hasT() { return typeof tizen !== 'undefined'; }
   function errText(e) { return e ? ((e.name || '') + ' ' + (e.message || '')).replace(/^\s+|\s+$/g, '') : 'ошибка'; }

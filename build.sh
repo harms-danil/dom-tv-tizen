@@ -42,7 +42,7 @@ mkdir -p "$BUILD/video"; for v in "$SRC"/video/*.mp4; do [ -f "$v" ] && cp "$v" 
 mkdir -p "$BUILD/js"
 cp "$SRC"/js/*.js "$BUILD/js/"
 # Файлы платформы поверх общих; head.html — не файл пакета, а вставка в index.html.
-cp -R "$PLAT"/. "$BUILD"/
+rsync -a --exclude='.*' "$PLAT"/ "$BUILD"/   # без .DS_Store и прочих скрытых файлов
 python3 - "$BUILD" <<'PY'
 import sys, os
 b = sys.argv[1]; h = os.path.join(b, 'head.html'); i = os.path.join(b, 'index.html')
