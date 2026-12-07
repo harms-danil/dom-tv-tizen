@@ -670,7 +670,7 @@
   var photoOrder = load('domtv.photoOrder');   // 'rand' — случайно, 'seq' — по имени файла
   if (Photos.ORDERS.indexOf(photoOrder) < 0) photoOrder = Photos.ORDERS[0];
   var shuffler = new Photos.Shuffler([]), sequencer = new Photos.Sequencer([]), photoUrl = null, photoTimer = null;
-  var photoCur = null, photoFree = false, photoPaused = false, photoSel = 0;
+  var photoCur = null, photoFree = false, photoPaused = false, photoSel = 0, photoActive = false;   // photoActive — раздел открыт
   var PHOTO_ITEMS = ['order', 'sec', 'free'];   // настройки «Фото»: ↑↓ — какая, OK — изменить / войти
   var photoListAt = 0, photoListBusy = false, photoBusy = false, photoCount = 0;
 
@@ -701,7 +701,7 @@
     diskGet(DISK_LIST, '', function (err, status, x) {
       photoListBusy = false;
       photoListLoaded(err, status, x);
-      if (after) after();
+      if (after && photoActive) after();   // пока список шёл, из раздела могли уйти — тогда ничего не показываем
     });
     return true;
   }
@@ -718,11 +718,13 @@
     shuffler.update(list); sequencer.update(list); photoHist.remap(list);
     App.diag('фото', list.length + ' шт.');
     if (!list.length) { phMsg('В папке «Приложения/Дом ТВ» на Диске пока нет фото'); return; }
-    if (!photoCount) photoNext();
+    if (!photoCount && photoActive) photoNext();
   }
   /* Список устарел — сначала обновить его, потом go (иначе go пойдёт по протухшим ссылкам превью). */
   function withFreshList(go) {
-    if (now() - photoListAt < PHOTO_LIST_MS || !loadPhotoList(go)) go();
+    if (now() - photoListAt < PHOTO_LIST_MS) return go();
+    if (photoListBusy) return;            // список уже идёт — не тратить нажатие/такт на протухшие ссылки
+    if (!loadPhotoList(go)) go();         // запрос не пошёл (нет ключа) — показываем по тому, что есть
   }
   function fitPhoto(el) {
     var w = el.naturalWidth || 1, h = el.naturalHeight || 1, s = Math.min(1920 / w, 1080 / h);
@@ -783,8 +785,8 @@
   App.onSection('photo', {
     enter: function () {
       screensaver(false);
-      photoFree = false; photoPaused = false;
-      if (now() - photoListAt >= PHOTO_LIST_MS || !photoListAt) loadPhotoList(); else photoNext();
+      photoFree = false; photoPaused = false; photoActive = true;
+      if (!photoListAt) loadPhotoList(); else withFreshList(photoNext);
       photoTimerRestart();
     },
     hints: function () {
@@ -807,7 +809,7 @@
     pinMenu: function () { return photoFree; },
     leave: function () {
       screensaver(true);
-      photoFree = false;
+      photoFree = false; photoActive = false;
       if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
     },
     ok: function () {

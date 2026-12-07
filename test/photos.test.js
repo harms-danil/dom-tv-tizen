@@ -147,11 +147,15 @@ test('history: remap to a fresh list keeps position, swaps objects, drops delete
   assert.equal(h.forward().path, 'c');
   assert.equal(h.forward().preview, 'new-d');
 });
-test('history: remap when the current photo was deleted', () => {
+test('history: current photo deleted — stays until the next remap, back() does not skip', () => {
   const h = new Photos.History(20);
-  ['a', 'b'].forEach(p => h.push({ path: p }));
-  h.remap([{ path: 'a' }]);
-  assert.equal(h.list[h.pos].path, 'a');
+  ['a', 'b', 'c'].forEach(p => h.push({ path: p }));
+  h.remap([{ path: 'a' }, { path: 'b' }]);   // 'c' удалили, но он на экране
+  assert.equal(h.list[h.pos].path, 'c');
+  assert.equal(h.back().path, 'b');           // не перескакивает через 'b'
+  h.remap([{ path: 'a' }, { path: 'b' }]);   // теперь текущее — 'b', 'c' уходит
+  assert.equal(h.forward(), null);
   h.remap([]);
-  assert.equal(h.pos, -1); assert.equal(h.back(), null); assert.equal(h.forward(), null);
+  assert.equal(h.list.length, 1); assert.equal(h.back(), null); assert.equal(h.forward(), null);
+  assert.deepEqual(new Photos.History(5).remap([]), undefined);
 });
