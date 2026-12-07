@@ -1,8 +1,16 @@
-/* Обёртки API телевизора (Tizen/Samsung webapis). На ТВ только; в node не тестируется. ES5. */
+/* Платформа Samsung Tizen: всё, что зависит от телевизора. Общий код (src/js/app.js) зовёт только Tv.*.
+   У каждой платформы (platform/<имя>/js/tv.js) тот же набор: KEY, PLAY_KEYS, screensaver, launchYouTube,
+   openBrowser, Player, exit, memory, storage, apps — test/platform.test.js это проверяет. ES5. */
 (function (root) {
   'use strict';
   var M = {};
+  M.NAME = 'tizen';
+
+  /* Пульт Samsung. ⏯ / ▶ / ⏸ приходят, только если их зарегистрировать (привилегия tv.inputdevice). */
+  M.KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009 };
+  M.PLAY_KEYS = [10252, 415, 19];
   function hasW() { return typeof webapis !== 'undefined'; }
+  function hasT() { return typeof tizen !== 'undefined'; }
   function errText(e) { return e ? ((e.name || '') + ' ' + (e.message || '')).replace(/^\s+|\s+$/g, '') : 'ошибка'; }
 
   /* on=false — отключить заставку ТВ, on=true — вернуть. cb(state: 'выкл'|'вкл'|'не отключается') */
@@ -70,15 +78,46 @@
     }
   };
 
-  /* Кнопки пульта сверх стрелок/OK/BACK надо зарегистрировать (привилегия tv.inputdevice). Нет кнопки — пропускаем. */
-  M.registerKeys = function (names) {
-    if (typeof tizen === 'undefined' || !tizen.tvinputdevice) return;
+  M.exit = function () { try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* ignore */ } };
+
+  /* «Монитор». memory() → {total, free} в байтах или null; storage(cb), apps(cb) → то же через колбэк, null — нет данных.
+     apps: [{id, name}] запущенных приложений, кроме нашего. */
+  M.memory = function () {
+    try { return { total: tizen.systeminfo.getTotalMemory(), free: tizen.systeminfo.getAvailableMemory() }; } catch (e) { return null; }
+  };
+  M.storage = function (cb) {
+    if (!hasT()) return cb(null);
+    try {
+      tizen.systeminfo.getPropertyValue('STORAGE', function (s) {
+        var u = null;
+        for (var i = 0; i < s.units.length; i++) if (s.units[i].type === 'INTERNAL' && !u) u = s.units[i];
+        cb(u && u.capacity ? { total: u.capacity, free: u.availableCapacity } : null);
+      }, function () { cb(null); });
+    } catch (e) { cb(null); }
+  };
+  M.apps = function (cb) {
+    if (!hasT()) return cb(null);
+    try {
+      tizen.application.getAppsContext(function (ctxs) {
+        var out = [], seen = {}, self = '';
+        try { self = tizen.application.getCurrentApplication().appInfo.id; } catch (e) { /* ignore */ }
+        for (var i = 0; i < ctxs.length; i++) {
+          var id = ctxs[i].appId, name = id;
+          if (seen[id] || id === self) continue; seen[id] = 1;
+          try { var info = tizen.application.getAppInfo(id); if (info && info.name) name = info.name; } catch (e) { /* нет прав — id */ }
+          out.push({ id: id, name: name });
+        }
+        cb(out);
+      }, function () { cb(null); });
+    } catch (e) { cb(null); }
+  };
+
+  if (hasT() && tizen.tvinputdevice) {
+    var names = ['MediaPlayPause', 'MediaPlay', 'MediaPause'];
     for (var i = 0; i < names.length; i++) {
       try { tizen.tvinputdevice.registerKey(names[i]); } catch (e) { /* на этом пульте/ТВ нет такой кнопки */ }
     }
-  };
-
-  M.exit = function () { try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* ignore */ } };
+  }
 
   root.Tv = M;
 })(this);

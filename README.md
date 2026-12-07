@@ -17,13 +17,18 @@
 
 Пульт: **← →** — разделы, **↑ ↓** и **OK** — действия раздела (подсказки внизу справа), **BACK** — выход. Меню прячется через 10 с, первое OK его возвращает.
 
+## Платформы
+
+Общий код — в `src/`, всё, что зависит от телевизора, — в `platform/<платформа>/` (манифест и `js/tv.js` с одинаковым набором функций `Tv.*`). Сборка `./build.sh <платформа>` кладёт файлы платформы поверх общих. Сейчас есть `tizen` (Samsung UE32K5500); LG webOS — в работе.
+
 ## Быстрый старт
 
 Нужно: Мак, Tizen Studio CLI (`~/tizen-studio`), сертификат Samsung (профиль `tv-k5500`), ТВ в Developer mode. Как всё это получить с нуля — в [docs/DETAILS.md](docs/DETAILS.md).
 
 ```bash
-./build.sh                     # тесты → сборка → подпись → установка на ТВ 192.168.1.249 → запуск
+./build.sh                     # Samsung (tizen): тесты → сборка → подпись → установка на ТВ 192.168.1.249 → запуск
 TV_IP=192.168.1.50 ./build.sh  # другой адрес ТВ
+PACKAGE_ONLY=1 ./build.sh      # только собрать пакет, без ТВ
 node --test test/              # только тесты
 ```
 
@@ -34,7 +39,7 @@ node --test test/              # только тесты
 | `~/.config/dom-tv/topic` | имя канала ntfy для «На ТВ» (создаётся `build.sh` сам) |
 | `~/.config/dom-tv/yadisk-token` | ключ Яндекс Диска с доступом только к папке приложения |
 
-Отладка в браузере на Маке: `python3 -m http.server 8765 --directory src` (или конфигурация `dom-tv-preview` из `.claude/launch.json`) → http://localhost:8765/preview.html (Enter = OK, Esc = BACK).
+Отладка в браузере на Маке: `python3 tools/preview.py` (или конфигурация `dom-tv-preview` из `.claude/launch.json`) → http://localhost:8765/preview.html (Enter = OK, Esc = BACK, пробел = ⏯).
 
 ## Документация
 

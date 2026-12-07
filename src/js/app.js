@@ -15,8 +15,7 @@
   var DAYS_SHOWN = 5;
   var HOURLY_SLOTS = 8;
   var ORDER = ['clock', 'fire', 'photo', 'sys', 'speed', 'send'];
-  var KEY = { LEFT: 37, RIGHT: 39, OK: 13, BACK: 10009 };
-  var PLAY_KEYS = [10252, 415, 19];   // ⏯ / ▶ / ⏸ на пульте (MediaPlayPause, MediaPlay, MediaPause)
+  var KEY = Tv.KEY, PLAY_KEYS = Tv.PLAY_KEYS;   // коды кнопок пульта — свои у каждой платформы (platform/*/js/tv.js)
 
   var App = window.App = {};
   var sections = {}, cur = null, diagState = {}, diagOrder = [];
@@ -489,7 +488,6 @@
   /* ---------- монитор: память ТВ и запущенные приложения (бывший TV Monitor) ----------
      Опрос только пока раздел открыт. Загрузку процессора прошивка 2016 года не отдаёт — её нет. */
   var SYS_HIST = 60, sysRamH = [], sysState = { ramFree: null, stFree: null, userApps: null }, sysTimers = [];
-  function hasTizen() { return typeof tizen !== 'undefined'; }
   /* График: canvas на ТВ игнорирует прозрачность — фон и заливка непрозрачные, заливка = #338ced 16% поверх #1b2147. */
   function sysSpark() {
     var c = $('sysChart'), x = c.getContext('2d'), W = c.width, H = c.height, i;
@@ -510,52 +508,43 @@
   }
   function sysNoData(val, meta) { $(val).textContent = 'н/д'; $(meta).textContent = 'нет данных на этом устройстве'; }
   function sysRam() {
-    try {
-      var total = tizen.systeminfo.getTotalMemory(), free = tizen.systeminfo.getAvailableMemory(), pct = Math.round((1 - free / total) * 100);
-      sysState.ramFree = free / total;
+    var m = Tv.memory();
+    if (m && m.total) {
+      var pct = Math.round((1 - m.free / m.total) * 100);
+      sysState.ramFree = m.free / m.total;
       sysRamH.push(pct); if (sysRamH.length > SYS_HIST) sysRamH.shift();
       $('sysRamVal').textContent = pct + '%';
-      $('sysRamMeta').textContent = 'свободно ' + SysMon.fmtBytes(free) + ' из ' + SysMon.fmtBytes(total);
+      $('sysRamMeta').textContent = 'свободно ' + SysMon.fmtBytes(m.free) + ' из ' + SysMon.fmtBytes(m.total);
       sysSpark();
-    } catch (e) { sysState.ramFree = null; sysNoData('sysRamVal', 'sysRamMeta'); }
+    } else { sysState.ramFree = null; sysNoData('sysRamVal', 'sysRamMeta'); }
     sysAdvice();
   }
   function sysStorage() {
-    if (!hasTizen()) { sysNoData('sysStVal', 'sysStMeta'); return; }
-    try {
-      tizen.systeminfo.getPropertyValue('STORAGE', function (s) {
-        var u = null;
-        for (var i = 0; i < s.units.length; i++) if (s.units[i].type === 'INTERNAL' && !u) u = s.units[i];
-        if (!u || !u.capacity) { sysNoData('sysStVal', 'sysStMeta'); return; }
-        var pct = Math.round((u.capacity - u.availableCapacity) / u.capacity * 100);
-        sysState.stFree = u.availableCapacity / u.capacity;
-        $('sysStVal').textContent = pct + '%';
-        $('sysStMeta').textContent = 'свободно ' + SysMon.fmtBytes(u.availableCapacity) + ' из ' + SysMon.fmtBytes(u.capacity);
-        $('sysStBar').style.width = pct + '%';
-        sysAdvice();
-      }, function () { sysNoData('sysStVal', 'sysStMeta'); });
-    } catch (e) { sysNoData('sysStVal', 'sysStMeta'); }
+    Tv.storage(function (st) {
+      if (!st || !st.total) { sysNoData('sysStVal', 'sysStMeta'); return; }
+      var pct = Math.round((st.total - st.free) / st.total * 100);
+      sysState.stFree = st.free / st.total;
+      $('sysStVal').textContent = pct + '%';
+      $('sysStMeta').textContent = 'свободно ' + SysMon.fmtBytes(st.free) + ' из ' + SysMon.fmtBytes(st.total);
+      $('sysStBar').style.width = pct + '%';
+      sysAdvice();
+    });
   }
   function sysApps() {
-    if (!hasTizen()) { $('sysApps').innerHTML = '<li class="muted">нет данных на этом устройстве</li>'; return; }
-    try {
-      tizen.application.getAppsContext(function (ctxs) {
-        var user = [], sys = [], seen = {}, self = '';
-        try { self = tizen.application.getCurrentApplication().appInfo.id; } catch (e) { /* ignore */ }
-        for (var i = 0; i < ctxs.length; i++) {
-          var id = ctxs[i].appId, name = id;
-          if (seen[id] || id === self) continue; seen[id] = 1;
-          try { var info = tizen.application.getAppInfo(id); if (info && info.name) name = info.name; } catch (e) { /* нет прав — id */ }
-          var row = Util.esc(name) + (name !== id ? '<span class="sys-id">' + Util.esc(id) + '</span>' : '');
-          if (SysMon.isSystem(id)) sys.push('<li class="sys">' + row + '</li>'); else user.push('<li>' + row + '</li>');
-        }
-        var rows = user.concat(sys);
-        $('sysApps').innerHTML = rows.length ? rows.slice(0, 6).join('') : '<li class="muted">нет данных</li>';
-        $('sysAppsCount').textContent = '(ваших: ' + user.length + ', системных: ' + sys.length + ')';
-        sysState.userApps = user.length;
-        sysAdvice();
-      }, function () { $('sysApps').innerHTML = '<li class="muted">недоступно</li>'; });
-    } catch (e) { $('sysApps').innerHTML = '<li class="muted">недоступно на этой прошивке</li>'; }
+    Tv.apps(function (list) {
+      if (!list) { $('sysApps').innerHTML = '<li class="muted">нет данных на этом устройстве</li>'; return; }
+      var user = [], sys = [];
+      for (var i = 0; i < list.length; i++) {
+        var id = list[i].id, name = list[i].name;
+        var row = Util.esc(name) + (name !== id ? '<span class="sys-id">' + Util.esc(id) + '</span>' : '');
+        if (SysMon.isSystem(id)) sys.push('<li class="sys">' + row + '</li>'); else user.push('<li>' + row + '</li>');
+      }
+      var rows = user.concat(sys);
+      $('sysApps').innerHTML = rows.length ? rows.slice(0, 6).join('') : '<li class="muted">нет данных</li>';
+      $('sysAppsCount').textContent = '(ваших: ' + user.length + ', системных: ' + sys.length + ')';
+      sysState.userApps = user.length;
+      sysAdvice();
+    });
   }
   function sysAdvice() {
     var a = SysMon.advice(sysState), icon = { good: '✓', warning: '!', critical: '×' }[a.level], h = [];
@@ -848,11 +837,10 @@
       if (sections[cur] && sections[cur].ok) sections[cur].ok();
       menuShow();
     }
-    else if ((k === 38 || k === 40) && sections[cur] && sections[cur].updown) { sections[cur].updown(k === 38 ? -1 : 1); menuShow(); }
+    else if ((k === KEY.UP || k === KEY.DOWN) && sections[cur] && sections[cur].updown) { sections[cur].updown(k === KEY.UP ? -1 : 1); menuShow(); }
     else if (PLAY_KEYS.indexOf(k) >= 0 && sections[cur] && sections[cur].play) { sections[cur].play(); menuShow(); }
     else if (k === KEY.BACK) { if (sections[cur] && sections[cur].leave) sections[cur].leave(); Tv.exit(); }
   });
-  Tv.registerKeys(['MediaPlayPause', 'MediaPlay', 'MediaPause']);   // без регистрации ТВ не отдаёт эти кнопки приложению
 
   /* Ушли в YouTube/браузер и вернулись — вернуть/снова отключить заставку, остановить плеер. */
   document.addEventListener('visibilitychange', function () {

@@ -4,7 +4,11 @@
     {
       "name": "dom-tv-preview",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "src"],
+      "runtimeArgs": [
+        "tools/preview.py",
+        "8765",
+        "tizen"
+      ],
       "port": 8765
     }
   ]
