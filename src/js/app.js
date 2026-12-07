@@ -692,26 +692,37 @@
   }
   function phMsg(t) { var m = $('phMsg'); m.textContent = t; m.className = t ? 'ph-msg' : 'ph-msg hidden'; }
 
-  function loadPhotoList() {
-    if (!YADISK) { phMsg('Нет ключа Яндекс Диска (~/.config/dom-tv/yadisk-token)'); App.diag('фото', 'нет ключа'); return; }
-    if (photoListBusy) return;
+  /* after — что сделать, когда список придёт (и при ошибке: остаётся старый). Вернёт false, если запрос не пошёл —
+     тогда after не вызовется, и вызывающий делает своё сразу. */
+  function loadPhotoList(after) {
+    if (!YADISK) { phMsg('Нет ключа Яндекс Диска (~/.config/dom-tv/yadisk-token)'); App.diag('фото', 'нет ключа'); return false; }
+    if (photoListBusy) return false;
     photoListBusy = true;
     diskGet(DISK_LIST, '', function (err, status, x) {
       photoListBusy = false;
-      photoListAt = now();   // и при ошибке: повтор не чаще, чем раз в PHOTO_LIST_MS / по OK
-      if (status === 401) { phMsg('Ключ Яндекс Диска не принят — получите новый'); App.diag('фото', 'ключ не принят'); return; }
-      var list = !err && status === 200 ? Photos.parseList(x.responseText) : null;
-      if (!list) {
-        App.diag('фото', 'ошибка ' + (err ? err.message : 'HTTP ' + status));
-        if (!photoCount) phMsg('Не удалось получить список фото — повторю через 2 минуты');
-        photoListAt = now() - PHOTO_LIST_MS + RETRY_MS;
-        return;
-      }
-      shuffler.update(list); sequencer.update(list);
-      App.diag('фото', list.length + ' шт.');
-      if (!list.length) { phMsg('В папке «Приложения/Дом ТВ» на Диске пока нет фото'); return; }
-      if (!photoCount) photoNext();
+      photoListLoaded(err, status, x);
+      if (after) after();
     });
+    return true;
+  }
+  function photoListLoaded(err, status, x) {
+    photoListAt = now();   // и при ошибке: повтор не чаще, чем раз в PHOTO_LIST_MS / по OK
+    if (status === 401) { phMsg('Ключ Яндекс Диска не принят — получите новый'); App.diag('фото', 'ключ не принят'); return; }
+    var list = !err && status === 200 ? Photos.parseList(x.responseText) : null;
+    if (!list) {
+      App.diag('фото', 'ошибка ' + (err ? err.message : 'HTTP ' + status));
+      if (!photoCount) phMsg('Не удалось получить список фото — повторю через 2 минуты');
+      photoListAt = now() - PHOTO_LIST_MS + RETRY_MS;
+      return;
+    }
+    shuffler.update(list); sequencer.update(list); photoHist.remap(list);
+    App.diag('фото', list.length + ' шт.');
+    if (!list.length) { phMsg('В папке «Приложения/Дом ТВ» на Диске пока нет фото'); return; }
+    if (!photoCount) photoNext();
+  }
+  /* Список устарел — сначала обновить его, потом go (иначе go пойдёт по протухшим ссылкам превью). */
+  function withFreshList(go) {
+    if (now() - photoListAt < PHOTO_LIST_MS || !loadPhotoList(go)) go();
   }
   function fitPhoto(el) {
     var w = el.naturalWidth || 1, h = el.naturalHeight || 1, s = Math.min(1920 / w, 1080 / h);
@@ -752,10 +763,7 @@
       el.src = url;
     });
   }
-  function photoTick() {
-    if (now() - photoListAt >= PHOTO_LIST_MS) loadPhotoList();
-    photoNext();
-  }
+  function photoTick() { withFreshList(photoNext); }
 
   function photoTimerRestart() {
     if (photoTimer) clearInterval(photoTimer);
@@ -788,8 +796,7 @@
     },
     updown: function (dir) {
       if (photoFree) {
-        if (now() - photoListAt >= PHOTO_LIST_MS) loadPhotoList();   // таймер стоит — список (и ссылки превью) обновляем здесь
-        if (dir < 0) photoPrev(); else photoNext();
+        withFreshList(dir < 0 ? photoPrev : photoNext);   // таймер стоит — список (и ссылки превью) обновляем здесь
         return;
       }
       photoSel = (photoSel + dir + PHOTO_ITEMS.length) % PHOTO_ITEMS.length;
@@ -804,7 +811,7 @@
       if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
     },
     ok: function () {
-      if (!photoCount && !photoListBusy) { photoListAt = 0; loadPhotoList(); return; }
+      if (!photoCount) { if (!photoListBusy) { photoListAt = 0; loadPhotoList(); } return; }   // фото ещё нет — настройки не трогаем
       var id = PHOTO_ITEMS[photoSel];
       if (photoFree) photoFree = false;
       else if (id === 'free') photoFree = true;

@@ -137,3 +137,21 @@ test('order labels', () => {
   assert.equal(Photos.orderLabel('rand'), 'случайно');
   assert.equal(Photos.orderLabel('seq'), 'по порядку');
 });
+test('history: remap to a fresh list keeps position, swaps objects, drops deleted', () => {
+  const h = new Photos.History(20);
+  ['a', 'b', 'c', 'd'].forEach(p => h.push({ path: p, preview: 'old-' + p }));
+  h.back();                                // на 'c'
+  h.remap([{ path: 'a', preview: 'new-a' }, { path: 'c', preview: 'new-c' }, { path: 'd', preview: 'new-d' }]);
+  assert.equal(h.list[h.pos].path, 'c');   // текущее осталось текущим
+  assert.equal(h.back().preview, 'new-a');  // 'b' удалён, ссылки свежие
+  assert.equal(h.forward().path, 'c');
+  assert.equal(h.forward().preview, 'new-d');
+});
+test('history: remap when the current photo was deleted', () => {
+  const h = new Photos.History(20);
+  ['a', 'b'].forEach(p => h.push({ path: p }));
+  h.remap([{ path: 'a' }]);
+  assert.equal(h.list[h.pos].path, 'a');
+  h.remap([]);
+  assert.equal(h.pos, -1); assert.equal(h.back(), null); assert.equal(h.forward(), null);
+});

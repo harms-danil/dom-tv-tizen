@@ -107,6 +107,19 @@
     while (this.list.length > this.max) this.list.shift();
     this.pos = this.list.length - 1;
   };
+  /* Новый список папки: в истории — свежие объекты (ссылки превью могут протухнуть), удалённых фото нет.
+     Текущим остаётся то же фото, а если его удалили — ближайшее перед ним. */
+  History.prototype.remap = function (items) {
+    var byPath = {}, out = [], pos = -1, i;
+    for (i = 0; i < (items || []).length; i++) byPath[items[i].path] = items[i];
+    for (i = 0; i < this.list.length; i++) {
+      var it = byPath[this.list[i].path];
+      if (!it) continue;
+      out.push(it);
+      if (i <= this.pos) pos = out.length - 1;
+    }
+    this.list = out; this.pos = pos;
+  };
   /* Сменили порядок — «вперёд» по старой истории больше не нужно. */
   History.prototype.cut = function () { this.list = this.list.slice(0, this.pos + 1); };
   History.prototype.back = function () {
