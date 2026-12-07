@@ -106,3 +106,34 @@ test('history keeps at most N', () => {
   assert.equal(h.back().path, 'c');
   assert.equal(h.back(), null);
 });
+
+test('sequencer: by name, wraps round', () => {
+  const s = new Photos.Sequencer([{ name: 'c.jpg', path: 'c' }, { name: 'a.jpg', path: 'a' }, { name: 'b.jpg', path: 'b' }]);
+  assert.deepEqual([s.next(), s.next(), s.next(), s.next()].map(x => x.path), ['a', 'b', 'c', 'a']);
+});
+test('sequencer: from(item) continues after that photo', () => {
+  const s = new Photos.Sequencer([{ name: 'a', path: 'a' }, { name: 'b', path: 'b' }, { name: 'c', path: 'c' }]);
+  s.from({ name: 'b', path: 'b' });
+  assert.equal(s.next().path, 'c');
+  s.from({ name: 'zz', path: 'gone' });     // удалённое фото: продолжить с того места, где оно стояло бы
+  assert.equal(s.next().path, 'a');
+});
+test('sequencer: update keeps position, new photos join in name order', () => {
+  const s = new Photos.Sequencer([{ name: 'a', path: 'a' }, { name: 'c', path: 'c' }]);
+  s.next();                                  // a
+  s.update([{ name: 'a', path: 'a' }, { name: 'b', path: 'b' }, { name: 'c', path: 'c' }]);
+  assert.equal(s.next().path, 'b');
+  assert.equal(new Photos.Sequencer([]).next(), null);
+});
+test('history: cut drops the forward tail', () => {
+  const h = new Photos.History(20);
+  ['a', 'b', 'c'].forEach(p => h.push({ path: p }));
+  h.back(); h.cut();
+  assert.equal(h.forward(), null);
+  assert.equal(h.back().path, 'a');
+});
+test('order labels', () => {
+  assert.deepEqual(Photos.ORDERS, ['rand', 'seq']);
+  assert.equal(Photos.orderLabel('rand'), 'случайно');
+  assert.equal(Photos.orderLabel('seq'), 'по порядку');
+});

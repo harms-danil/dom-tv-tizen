@@ -16,6 +16,7 @@
   var HOURLY_SLOTS = 8;
   var ORDER = ['clock', 'fire', 'photo', 'sys', 'speed', 'send'];
   var KEY = { LEFT: 37, RIGHT: 39, OK: 13, BACK: 10009 };
+  var PLAY_KEYS = [10252, 415, 19];   // ⏯ / ▶ / ⏸ на пульте (MediaPlayPause, MediaPlay, MediaPause)
 
   var App = window.App = {};
   var sections = {}, cur = null, diagState = {}, diagOrder = [];
@@ -70,7 +71,11 @@
   function menuShow() {
     if (menuTimer) clearTimeout(menuTimer);
     menuSet(true);
-    menuTimer = setTimeout(function () { menuTimer = null; menuSet(false); }, MENU_MS);
+    menuTimer = setTimeout(function () {
+      menuTimer = null;
+      if (cur && sections[cur] && sections[cur].pinMenu && sections[cur].pinMenu()) return;   // раздел держит меню открытым
+      menuSet(false);
+    }, MENU_MS);
   }
   function menuHidden() { return $('foot').className.indexOf('gone') >= 0; }
   function step(dir) {
@@ -671,9 +676,13 @@
     '&preview_size=1920x1080&preview_crop=false' +
     '&fields=_embedded.items.name,_embedded.items.path,_embedded.items.media_type,_embedded.items.preview';
   var PHOTO_LIST_MS = 30 * 60 * 1000;
-  var photoSec = load('domtv.photoSec');   // интервал смены, с; ↑/↓ в разделе «Фото»
+  var photoSec = load('domtv.photoSec');   // интервал смены, с; настройка «Смена» в «Фото»
   if (Photos.INTERVALS.indexOf(photoSec) < 0) photoSec = Photos.DEFAULT_INTERVAL;
-  var shuffler = new Photos.Shuffler([]), photoUrl = null, photoTimer = null;
+  var photoOrder = load('domtv.photoOrder');   // 'rand' — случайно, 'seq' — по имени файла
+  if (Photos.ORDERS.indexOf(photoOrder) < 0) photoOrder = Photos.ORDERS[0];
+  var shuffler = new Photos.Shuffler([]), sequencer = new Photos.Sequencer([]), photoUrl = null, photoTimer = null;
+  var photoCur = null, photoFree = false, photoPaused = false, photoSel = 0;
+  var PHOTO_ITEMS = ['order', 'sec', 'free'];   // настройки «Фото»: ↑↓ — какая, OK — изменить / войти
   var photoListAt = 0, photoListBusy = false, photoBusy = false, photoCount = 0;
 
   /* XHR с заголовком OAuth и responseType; Util.xhrGet заголовки не умеет. cb(err, status, xhr). */
@@ -709,7 +718,7 @@
         photoListAt = now() - PHOTO_LIST_MS + RETRY_MS;
         return;
       }
-      shuffler.update(list);
+      shuffler.update(list); sequencer.update(list);
       App.diag('фото', list.length + ' шт.');
       if (!list.length) { phMsg('В папке «Приложения/Дом ТВ» на Диске пока нет фото'); return; }
       if (!photoCount) photoNext();
@@ -726,7 +735,7 @@
   function photoNext() {
     if (photoBusy) return;
     var it = photoHist.forward();
-    if (!it) { it = shuffler.next(); if (it) photoHist.push(it); }
+    if (!it) { it = (photoOrder === 'seq' ? sequencer : shuffler).next(); if (it) photoHist.push(it); }
     if (it) showPhoto(it);
   }
   function photoPrev() {
@@ -747,7 +756,7 @@
       el.onload = function () {
         fitPhoto(el);
         if (photoUrl) URL.revokeObjectURL(photoUrl);   // не копить картинки в памяти ТВ
-        photoUrl = url; photoCount++; photoBusy = false;
+        photoUrl = url; photoCur = it; photoCount++; photoBusy = false;
         phMsg('');
       };
       el.onerror = function () { URL.revokeObjectURL(url); photoBusy = false; App.diag('фото', 'не открылось ' + it.name); };
@@ -761,33 +770,65 @@
 
   function photoTimerRestart() {
     if (photoTimer) clearInterval(photoTimer);
-    photoTimer = setInterval(photoTick, photoSec * 1000);
+    photoTimer = null;
+    if (!photoFree && !photoPaused) photoTimer = setInterval(photoTick, photoSec * 1000);   // листаем сами или пауза — стоим
   }
 
+  function photoItemText(id) {
+    if (id === 'order') return 'Порядок: ' + Photos.orderLabel(photoOrder);
+    if (id === 'sec') return 'Смена: ' + Photos.intervalLabel(photoSec);
+    return 'Листать вручную';
+  }
+
+  /* Обычный режим: ↑↓ — настройка (Порядок / Смена / Листать), OK — изменить её.
+     «Листать»: OK — войти, слайд-шоу стоит, ↑ назад · ↓ вперёд, меню не прячется; OK — выйти.
+     ⏯ на пульте — пауза/продолжение слайд-шоу. Уход из раздела сбрасывает «Листать» и паузу. */
   App.onSection('photo', {
     enter: function () {
       screensaver(false);
+      photoFree = false; photoPaused = false;
       if (now() - photoListAt >= PHOTO_LIST_MS || !photoListAt) loadPhotoList(); else photoNext();
       photoTimerRestart();
     },
     hints: function () {
-      return [{ text: 'Фото: ↑ назад · ↓ вперёд', key: '' }, { text: 'Смена: ' + Photos.intervalLabel(photoSec), key: 'OK' }];
+      if (photoFree) return [{ text: 'Листать: ↑ назад · ↓ вперёд', key: '' }, { text: 'Выйти', key: 'OK', sel: true }];
+      var h = [{ text: 'Настройка ' + (photoSel + 1) + '/' + PHOTO_ITEMS.length, key: '↑↓' },
+               { text: photoItemText(PHOTO_ITEMS[photoSel]), key: 'OK', sel: true }];
+      if (photoPaused) h.unshift({ text: 'Пауза', key: '⏯' });
+      return h;
     },
-    /* ↑ — предыдущее, ↓ — следующее (keydown передаёт −1 для ↑); таймер заново — кадр стоит полный интервал. */
     updown: function (dir) {
-      if (dir < 0) photoPrev(); else photoNext();
-      photoTimerRestart();
+      if (photoFree) { if (dir < 0) photoPrev(); else photoNext(); return; }
+      photoSel = (photoSel + dir + PHOTO_ITEMS.length) % PHOTO_ITEMS.length;
+      App.hints();
     },
     /* Время и температура видны только вместе с меню. */
     menu: function (visible) { $('phOver').className = visible ? 'ph-over' : 'ph-over off'; },
+    pinMenu: function () { return photoFree; },
     leave: function () {
       screensaver(true);
+      photoFree = false;
       if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
     },
     ok: function () {
       if (!photoCount && !photoListBusy) { photoListAt = 0; loadPhotoList(); return; }
-      photoSec = Photos.cycleInterval(photoSec);   // OK — интервал по кругу
-      store('domtv.photoSec', photoSec);
+      var id = PHOTO_ITEMS[photoSel];
+      if (photoFree) photoFree = false;
+      else if (id === 'free') photoFree = true;
+      else if (id === 'sec') {
+        photoSec = Photos.cycleInterval(photoSec);
+        store('domtv.photoSec', photoSec);
+      } else {
+        photoOrder = Photos.ORDERS[(Photos.ORDERS.indexOf(photoOrder) + 1) % Photos.ORDERS.length];
+        store('domtv.photoOrder', photoOrder);
+        photoHist.cut();                         // «вперёд» по старой истории — уже не тот порядок
+        if (photoOrder === 'seq') sequencer.from(photoCur);   // по порядку — от текущего фото
+      }
+      photoTimerRestart();
+      App.hints();
+    },
+    play: function () {
+      photoPaused = !photoPaused;
       photoTimerRestart();
       App.hints();
     }
@@ -808,8 +849,10 @@
       menuShow();
     }
     else if ((k === 38 || k === 40) && sections[cur] && sections[cur].updown) { sections[cur].updown(k === 38 ? -1 : 1); menuShow(); }
+    else if (PLAY_KEYS.indexOf(k) >= 0 && sections[cur] && sections[cur].play) { sections[cur].play(); menuShow(); }
     else if (k === KEY.BACK) { if (sections[cur] && sections[cur].leave) sections[cur].leave(); Tv.exit(); }
   });
+  Tv.registerKeys(['MediaPlayPause', 'MediaPlay', 'MediaPause']);   // без регистрации ТВ не отдаёт эти кнопки приложению
 
   /* Ушли в YouTube/браузер и вернулись — вернуть/снова отключить заставку, остановить плеер. */
   document.addEventListener('visibilitychange', function () {

@@ -70,6 +70,14 @@
     }
   };
 
+  /* Кнопки пульта сверх стрелок/OK/BACK надо зарегистрировать (привилегия tv.inputdevice). Нет кнопки — пропускаем. */
+  M.registerKeys = function (names) {
+    if (typeof tizen === 'undefined' || !tizen.tvinputdevice) return;
+    for (var i = 0; i < names.length; i++) {
+      try { tizen.tvinputdevice.registerKey(names[i]); } catch (e) { /* на этом пульте/ТВ нет такой кнопки */ }
+    }
+  };
+
   M.exit = function () { try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* ignore */ } };
 
   root.Tv = M;

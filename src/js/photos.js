@@ -59,6 +59,28 @@
   };
   M.Shuffler = Shuffler;
 
+  /* «По порядку»: по имени файла (у фото с iPhone имя начинается с даты), после последнего — снова первое.
+     Тот же интерфейс, что у Shuffler: next(), update(items); from(item) — продолжить после этого фото. */
+  function byName(a, b) {
+    var x = a.name + '\u0000' + a.path, y = b.name + '\u0000' + b.path;
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+  function Sequencer(items) { this.last = null; this.update(items); }
+  Sequencer.prototype.update = function (items) { this.items = (items || []).slice().sort(byName); };
+  Sequencer.prototype.from = function (it) { this.last = it ? { name: it.name, path: it.path } : null; };
+  Sequencer.prototype.next = function () {
+    if (!this.items.length) return null;
+    var it = this.items[0];
+    if (this.last) for (var i = 0; i < this.items.length; i++)
+      if (byName(this.items[i], this.last) > 0) { it = this.items[i]; break; }
+    this.from(it);
+    return it;
+  };
+  M.Sequencer = Sequencer;
+
+  M.ORDERS = ['rand', 'seq'];
+  M.orderLabel = function (o) { return o === 'seq' ? 'по порядку' : 'случайно'; };
+
   /* Интервал смены фото, секунды. dir: +1 — дольше, −1 — чаще; на краях не выходит за список. */
   M.INTERVALS = [5, 10, 15, 30, 60, 120, 300];
   M.DEFAULT_INTERVAL = 15;
@@ -85,6 +107,8 @@
     while (this.list.length > this.max) this.list.shift();
     this.pos = this.list.length - 1;
   };
+  /* Сменили порядок — «вперёд» по старой истории больше не нужно. */
+  History.prototype.cut = function () { this.list = this.list.slice(0, this.pos + 1); };
   History.prototype.back = function () {
     if (this.pos <= 0) return null;
     this.pos--;
