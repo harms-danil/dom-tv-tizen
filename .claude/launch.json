@@ -10,6 +10,16 @@
         "tizen"
       ],
       "port": 8765
+    },
+    {
+      "name": "dom-tv-preview-lg",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/preview.py",
+        "8767",
+        "webos"
+      ],
+      "port": 8767
     }
   ]
 }

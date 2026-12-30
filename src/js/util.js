@@ -28,7 +28,7 @@
 
   /* XHR с собственным таймаутом: свойство xhr.timeout на WebKit 2016 ненадёжно.
      cb(err, status, text); при сетевой ошибке/таймауте err != null и status 0. */
-  function request(method, url, body, timeoutMs, cb) {
+  function request(method, url, body, timeoutMs, cb, range) {
     var xhr = new XMLHttpRequest(), done = false;
     var timer = setTimeout(function () {
       if (done) return;
@@ -45,6 +45,7 @@
     };
     try {
       xhr.open(method, url, true);
+      if (range) xhr.setRequestHeader('Range', 'bytes=0-' + (range - 1));
       xhr.send(body === undefined ? null : body);
     } catch (e) {
       done = true;
@@ -53,6 +54,8 @@
     }
   }
   M.xhrGet = function (url, timeoutMs, cb) { request('GET', url, undefined, timeoutMs, cb); };
+  /* Только первые bytes байт файла (ответ 206). */
+  M.xhrRange = function (url, bytes, timeoutMs, cb) { request('GET', url, undefined, timeoutMs, cb, bytes); };
   M.xhrPost = function (url, body, timeoutMs, cb) { request('POST', url, body, timeoutMs, cb); };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else root.Util = M;

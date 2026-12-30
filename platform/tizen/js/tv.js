@@ -1,10 +1,25 @@
 /* Платформа Samsung Tizen: всё, что зависит от телевизора. Общий код (src/js/app.js) зовёт только Tv.*.
-   У каждой платформы (platform/<имя>/js/tv.js) тот же набор: KEY, screensaver, launchYouTube,
+   У каждой платформы (platform/<имя>/js/tv.js) тот же набор: OLED, POINTER, HIDE, RESUME, FIRE, DRAWN_FIRE, loop, KEY, screensaver, launchYouTube,
    openBrowser, Player, exit, memory, storage, apps — test/platform.test.js это проверяет. ES5. */
 (function (root) {
   'use strict';
   var M = {};
   M.NAME = 'tizen';
+  M.OLED = false;     // OLED: беречь экран от выгорания
+  M.POINTER = false;  // у пульта есть указатель-мышь
+  M.HIDE = [];        // разделы, которых на этом ТВ нет
+  M.RESUME = '⏯';     // кнопка «продолжить» в подсказке паузы
+  M.FIRE = [          // ролики «Камина», 720p, src/video
+    { name: 'костёр в яме', src: ['video/fire-22834.mp4', 'video/fire-22834-b.mp4'] },
+    { name: 'дрова в камине', src: ['video/fire-30252.mp4', 'video/fire-30252-b.mp4'] },
+    { name: 'яркий камин', src: ['video/fire-17158.mp4', 'video/fire-17158-b.mp4'] }
+  ];
+  M.DRAWN_FIRE = true;   // последним видом — нарисованный огонь
+  /* Ролик по кругу: повторяет сам ТВ (<video loop>). url=null — остановить и отпустить видео и звук. */
+  M.loop = function (v, url) {
+    if (url) { v.setAttribute('src', url); return; }
+    v.pause(); v.removeAttribute('src'); v.load();
+  };
 
   /* Пульт Samsung. ⏯ / ▶ / ⏸ приходят, только если их зарегистрировать (привилегия tv.inputdevice). */
   M.KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19 };

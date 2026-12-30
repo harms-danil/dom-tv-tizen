@@ -23,10 +23,10 @@
   }
   window.addEventListener('resize', fit);
   fit();
-  // Esc на Маке = BACK пульта (10009), пробел = ⏯ (10252); остальные клавиши (стрелки, Enter=13) совпадают с пультом.
+  // Esc на Маке = BACK пульта, пробел = ⏯; остальные клавиши (стрелки, Enter=13) совпадают с пультом.
   tv.addEventListener('load', function () {
     tv.contentWindow.document.addEventListener('keydown', function (e) {
-      var map = { 27: 10009, 32: 10252 };   // Esc = BACK, пробел = ⏯
+      var K = tv.contentWindow.Tv.KEY, map = { 27: K.BACK, 32: K.PLAY_PAUSE };   // Esc = BACK, пробел = ⏯ (коды выбранной платформы)
       if (map[e.keyCode]) {
         var ev = new Event('keydown'); Object.defineProperty(ev, 'keyCode', { value: map[e.keyCode] });
         tv.contentWindow.document.dispatchEvent(ev);

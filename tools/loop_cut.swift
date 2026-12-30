@@ -61,7 +61,7 @@ Task {
         mixP.setVolumeRamp(fromStartVolume: 1, toEndVolume: 0, timeRange: CMTimeRange(start: T(L - 0.3), end: T(L)))
         let mix = AVMutableAudioMix(); mix.inputParameters = [mixP]
 
-        try? FileManager.default.removeItem(at: oURL)
+        unlink(oURL.path)   // не removeItem: тот удалил бы и папку, если вместо файла указали её
         guard let exp = AVAssetExportSession(asset: comp, presetName: AVAssetExportPreset1280x720) else { fail("нет экспорта") }
         exp.outputURL = oURL; exp.outputFileType = .mp4; exp.shouldOptimizeForNetworkUse = true
         exp.videoComposition = vc; exp.audioMix = mix

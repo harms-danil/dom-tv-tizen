@@ -87,6 +87,9 @@ test('fmtTemp', () => {
 test('burnOffset bounded', () => {
   for (let i = 0; i < 500; i++) { const o = Clock.burnOffset(i); assert.ok(Math.abs(o.x) <= 12 && Math.abs(o.y) <= 12); }
   assert.notDeepEqual(Clock.burnOffset(0), Clock.burnOffset(1));
+  let max = 0;
+  for (let i = 0; i < 500; i++) { const o = Clock.burnOffset(i, 24); max = Math.max(max, Math.abs(o.x), Math.abs(o.y)); }
+  assert.ok(max > 12 && max <= 24);   // OLED: сдвиг больше
 });
 
 test('windDir: 8 compass points in Russian', () => {

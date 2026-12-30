@@ -6,7 +6,6 @@
   var EP = {
     meteo: 'https://api.open-meteo.com',
     cbr: 'https://www.cbr-xml-daily.ru',
-    cf: 'https://speed.cloudflare.com',
     ntfy: 'https://ntfy.sh'
   };
   var WEATHER_Q = '/v1/forecast?latitude=59.94&longitude=30.31&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m' +
@@ -14,7 +13,7 @@
     '&wind_speed_unit=ms&timezone=Europe%2FMoscow&forecast_days=6';
   var DAYS_SHOWN = 5;
   var HOURLY_SLOTS = 8;
-  var ORDER = ['clock', 'fire', 'photo', 'sys', 'speed', 'send'];
+  var ORDER = ['clock', 'fire', 'photo', 'sys', 'speed', 'send'].filter(function (s) { return Tv.HIDE.indexOf(s) < 0; });
   var KEY = Tv.KEY;   // коды кнопок пульта — свои у каждой платформы (platform/*/js/tv.js)
 
   var App = window.App = {};
@@ -52,7 +51,7 @@
     cur = name;
     for (var i = 0; i < ORDER.length; i++) $('s-' + ORDER[i]).className = 'section' + (ORDER[i] === name ? '' : ' hidden');
     var tabs = document.querySelectorAll('.tab');
-    for (var j = 0; j < tabs.length; j++) tabs[j].className = 'tab' + (tabs[j].getAttribute('data-s') === name ? ' active' : '');
+    for (var j = 0; j < tabs.length; j++) tabs[j].className = 'tab' + (tabs[j].getAttribute('data-s') === name ? ' active' : '') + (ORDER.indexOf(tabs[j].getAttribute('data-s')) < 0 ? ' hidden' : '');
     footBase = name === 'clock' || name === 'photo' ? 'quiet' : name === 'fire' ? 'quiet fire' : '';
     document.body.className = 's-' + name;   // фон всего экрана под раздел (камин/фото — сразу чёрный)
     if (sections[name] && sections[name].enter) sections[name].enter();
@@ -206,7 +205,7 @@
     });
   }
   function burnShift() {
-    var o = Clock.burnOffset(burnStep++), t = 'translate(' + o.x + 'px,' + o.y + 'px)';
+    var o = Clock.burnOffset(burnStep++, Tv.OLED ? 24 : 12), t = 'translate(' + o.x + 'px,' + o.y + 'px)';
     var els = [$('clockBox'), $('foot'), $('fireClock'), $('phOver')];
     for (var i = 0; i < els.length; i++) { els[i].style.webkitTransform = t; els[i].style.transform = t; }
   }
@@ -269,7 +268,8 @@
   }
 
   App.onSection('clock', {
-    enter: function () { screensaver(false); },
+    /* Часы — почти неподвижная картинка: на OLED заставку ТВ оставляем, она бережёт экран. */
+    enter: function () { screensaver(Tv.OLED); },
     leave: function () { screensaver(true); },
     hints: function () {
       var it = HOME_ITEMS[homeSel];
@@ -288,14 +288,10 @@
   /* ---------- камин ---------- */
   /* Огонь считается в буфере 160×90 и выводится через drawImage со сглаживанием. Анимация — только пока раздел открыт.
      Через 15 с кнопки внизу и часы прячутся; OK возвращает их на 15 с, а когда они видны — OK меняет вид
-     (видео Mixkit или нарисованный огонь). ↑/↓ — выбор звука. Оба выбора запоминаются. */
-  /* У каждого ролика две копии: со звуком «настоящий камин» и «костёр» (src[0], src[1]). */
-  var FIRE_VIEWS = [
-    { name: 'костёр в яме', src: ['video/fire-22834.mp4', 'video/fire-22834-b.mp4'] },
-    { name: 'дрова в камине', src: ['video/fire-30252.mp4', 'video/fire-30252-b.mp4'] },
-    { name: 'яркий камин', src: ['video/fire-17158.mp4', 'video/fire-17158-b.mp4'] },
-    { name: 'нарисованный огонь', src: null }
-  ];
+     (видео или нарисованный огонь). ↑/↓ — выбор звука. Оба выбора запоминаются. */
+  /* Ролики — под экран телевизора, поэтому у каждой платформы свои (Tv.FIRE).
+     У каждого ролика две копии: со звуком «настоящий камин» и «костёр» (src[0], src[1]). */
+  var FIRE_VIEWS = Tv.FIRE.concat(Tv.DRAWN_FIRE ? [{ name: 'нарисованный огонь', src: null }] : []);
   var FIRE_W = 160, FIRE_H = 90, FIRE_UI_MS = 15000;
   var FIRE_SOUNDS = [
     { name: 'настоящий камин', src: 'fire-real.wav', vol: 0.5 }, // запись CC0, opengameart.org «fireplace sound loop»
@@ -356,6 +352,7 @@
   }
   function fireStop() { if (fireTimer) { clearInterval(fireTimer); fireTimer = null; } }
 
+  var fireFile = null;   // какой ролик сейчас играет
   function isVideoView() { return !!FIRE_VIEWS[fireViewIdx].src; }
   function fireSoundApply() {
     var a = $('fireSound'), snd = FIRE_SOUNDS[fireSoundIdx];
@@ -381,7 +378,7 @@
     return [{ text: 'Вид: ' + FIRE_VIEWS[fireViewIdx].name, key: 'OK' }, { text: 'Звук: ' + sname, key: '↑↓' }];
   }
   function fireLabel() { if (cur === 'fire') App.hints(); }
-  /* Вид: видео (тег <video loop>, без звука — звук отдельно) или нарисованный огонь на canvas. */
+  /* Вид: ролик со своим звуком (по кругу его ведёт Tv.loop) или нарисованный огонь на canvas. */
   function fireViewApply() {
     var v = FIRE_VIEWS[fireViewIdx], el = $('fireVideo');
     fireLabel();
@@ -389,9 +386,9 @@
       if (v.src && cur === 'fire') {
         fireStop();
         $('fireBox').className = 'video';
-        var copy = VIDEO_SOUNDS[videoSoundIdx].copy, now = el.getAttribute('src');
-        var want = copy === null ? (v.src.indexOf(now) >= 0 ? now : v.src[0]) : v.src[copy];
-        if (el.getAttribute('src') !== want) el.setAttribute('src', want);
+        var copy = VIDEO_SOUNDS[videoSoundIdx].copy;
+        var want = copy === null ? (v.src.indexOf(fireFile) >= 0 ? fireFile : v.src[0]) : v.src[copy];
+        if (fireFile !== want) { fireFile = want; Tv.loop(el, want); }
         el.play();
       } else {
         el.pause();
@@ -409,7 +406,8 @@
   /* Полностью выключить звук и видео камина: пауза на этом ТВ не всегда освобождает звуковую дорожку,
      поэтому снимаем источник (enter/fireViewApply/fireSoundApply выставят его заново). */
   function fireSilence() {
-    try { var fv = $('fireVideo'); fv.pause(); fv.removeAttribute('src'); fv.load(); } catch (e) { /* ignore */ }
+    fireFile = null;
+    try { Tv.loop($('fireVideo'), null); } catch (e) { /* ignore */ }
     try { var fa = $('fireSound'); fa.pause(); fa.removeAttribute('src'); fa.load(); } catch (e) { /* ignore */ }
   }
 
@@ -418,14 +416,17 @@
     App.diag('видео', 'ошибка ' + (e ? e.code : '?'));
   });
 
+  var fireEnter = null;   // таймер отложенного старта: ушли раньше — ролик не нужен
   App.onSection('fire', {
     hints: fireHints,
     /* Ролик стартует через 60 мс: сначала ТВ успевает отрисовать чёрный экран камина, иначе пока грузится видео виден синий фон. */
     enter: function () {
       screensaver(false); fireUi(true);
-      setTimeout(function () { if (cur === 'fire') { fireViewApply(); fireSoundApply(); } }, 60);
+      clearTimeout(fireEnter);
+      fireEnter = setTimeout(function () { if (cur === 'fire') { fireViewApply(); fireSoundApply(); } }, 60);
     },
     leave: function () {
+      clearTimeout(fireEnter);
       screensaver(true); fireStop();
       fireSilence();
     },
@@ -453,8 +454,7 @@
   });
 
   /* ---------- тест скорости ---------- */
-  var runner = new Speed.SpeedRunner({ get: Util.xhrGet, post: Util.xhrPost, now: now });
-  runner.base = EP.cf;
+  var runner = new Speed.SpeedRunner({ get: Util.xhrGet, range: Util.xhrRange, post: Util.xhrPost, now: now });
   var speedHist = load('domtv.speed') || [];
   var PHASE = { ping: 'пинг', down: 'скачивание', up: 'отдача' };
 
@@ -563,7 +563,14 @@
     hints: function () { return [{ text: 'Обновить', key: 'OK' }]; }
   });
 
-  App.onSection('speed', { ok: startSpeed, hints: function () { return [{ text: 'Замер', key: 'OK' }]; } });
+  /* Ушли из раздела — замер останавливаем: он занимает сеть, и ссылки «На ТВ» его ждут. */
+  function stopSpeed() {
+    if (!runner.running) return;
+    runner.stop();
+    App.pauseNtfy(false);
+    $('spStatus').innerHTML = 'Замер остановлен · OK — повторить';
+  }
+  App.onSection('speed', { ok: startSpeed, leave: stopSpeed, hints: function () { return [{ text: 'Замер', key: 'OK' }]; } });
 
   /* ---------- «На ТВ»: опрос ntfy ---------- */
   var topic = typeof DOMTV_TOPIC !== 'undefined' ? DOMTV_TOPIC : '';
@@ -671,6 +678,7 @@
   if (Photos.ORDERS.indexOf(photoOrder) < 0) photoOrder = Photos.ORDERS[0];
   var shuffler = new Photos.Shuffler([]), sequencer = new Photos.Sequencer([]), photoUrl = null, photoTimer = null;
   var photoCur = null, photoFree = false, photoPaused = false, photoSel = 0, photoActive = false;   // photoActive — раздел открыт
+  var photoLive = false;   // последняя смена показала другое фото — картинка не стоит
   var PHOTO_ITEMS = ['order', 'sec', 'free'];   // настройки «Фото»: ↑↓ — какая, OK — изменить / войти
   var photoListAt = 0, photoListBusy = false, photoBusy = false, photoCount = 0;
 
@@ -738,7 +746,7 @@
     if (photoBusy) return;
     var it = photoHist.forward();
     if (!it) { it = (photoOrder === 'seq' ? sequencer : shuffler).next(); if (it) photoHist.push(it); }
-    if (it) showPhoto(it);
+    if (it) showPhoto(it); else photoChanged(false);
   }
   function photoPrev() {
     if (photoBusy) return;
@@ -749,7 +757,7 @@
     photoBusy = true;
     diskGet(it.preview, 'blob', function (err, status, x) {
       if (err || status !== 200 || !x.response) {
-        photoBusy = false;
+        photoBusy = false; photoChanged(false);
         App.diag('фото', 'не загрузилось ' + (err ? err.message : 'HTTP ' + status));
         if (status === 401 || status === 403 || status === 410) photoListAt = 0;  // ссылки превью протухли — обновить список
         return;
@@ -758,10 +766,11 @@
       el.onload = function () {
         fitPhoto(el);
         if (photoUrl) URL.revokeObjectURL(photoUrl);   // не копить картинки в памяти ТВ
+        photoChanged(!photoCur || photoCur.path !== it.path);   // в папке одно фото — картинка не меняется
         photoUrl = url; photoCur = it; photoCount++; photoBusy = false;
         phMsg('');
       };
-      el.onerror = function () { URL.revokeObjectURL(url); photoBusy = false; App.diag('фото', 'не открылось ' + it.name); };
+      el.onerror = function () { URL.revokeObjectURL(url); photoBusy = false; photoChanged(false); App.diag('фото', 'не открылось ' + it.name); };
       el.src = url;
     });
   }
@@ -771,7 +780,12 @@
     if (photoTimer) clearInterval(photoTimer);
     photoTimer = null;
     if (!photoFree && !photoPaused) photoTimer = setInterval(photoTick, photoSec * 1000);   // листаем сами или пауза — стоим
+    photoSaver();
   }
+  /* OLED: пока картинка стоит (пауза, «Листать», новое фото не пришло) — заставку ТВ не держим: кадр выгорит. */
+  function photoStatic() { return Tv.OLED && (photoFree || photoPaused || !photoLive); }
+  function photoSaver() { if (Tv.OLED && photoActive) screensaver(photoStatic()); }
+  function photoChanged(yes) { photoLive = yes; photoSaver(); }
 
   function photoItemText(id) {
     if (id === 'order') return 'Порядок: ' + Photos.orderLabel(photoOrder);
@@ -784,8 +798,8 @@
      ⏯ на пульте — пауза/продолжение слайд-шоу. Уход из раздела сбрасывает «Листать» и паузу. */
   App.onSection('photo', {
     enter: function () {
-      screensaver(false);
-      photoFree = false; photoPaused = false; photoActive = true;
+      photoFree = false; photoPaused = false; photoActive = true; photoLive = false;
+      screensaver(photoStatic());
       if (!photoListAt) loadPhotoList(); else withFreshList(photoNext);
       photoTimerRestart();
     },
@@ -793,7 +807,7 @@
       if (photoFree) return [{ text: 'Листать: ↑ назад · ↓ вперёд', key: '' }, { text: 'Выйти', key: 'OK', sel: true }];
       var h = [{ text: 'Настройка ' + (photoSel + 1) + '/' + PHOTO_ITEMS.length, key: '↑↓' },
                { text: photoItemText(PHOTO_ITEMS[photoSel]), key: 'OK', sel: true }];
-      if (photoPaused) h.unshift({ text: 'Пауза', key: '⏯' });
+      if (photoPaused) h.unshift({ text: 'Пауза', key: Tv.RESUME });
       return h;
     },
     updown: function (dir) {
@@ -839,8 +853,8 @@
   });
 
   /* ---------- пульт ---------- */
-  document.addEventListener('keydown', function (e) {
-    var k = e.keyCode;
+  document.addEventListener('keydown', function (e) { onKey(e.keyCode); });
+  function onKey(k) {
     if (Tv.Player.active) { if (k === KEY.BACK) stopPlayer(); return; }
     var v = inbox.view();
     if (v && v.kind === 'error') { if (k === KEY.OK || k === KEY.BACK) closeError(); return; }
@@ -857,7 +871,23 @@
       sections[cur].play(k === KEY.PLAY ? 'play' : k === KEY.PAUSE ? 'pause' : 'toggle'); menuShow();
     }
     else if (k === KEY.BACK) { if (sections[cur] && sections[cur].leave) sections[cur].leave(); Tv.exit(); }
-  });
+  }
+
+  /* Указатель пульта (LG Magic Remote): щелчок по вкладке — открыть раздел, в другом месте — OK; колесо — ↑↓. */
+  if (Tv.POINTER) {
+    var wheelAt = 0;
+    document.addEventListener('click', function (e) {
+      var s = e.target && e.target.getAttribute ? e.target.getAttribute('data-s') : null;
+      if (!s || Tv.Player.active || inbox.view() || menuHidden()) onKey(KEY.OK);
+      else if (s === cur) menuShow();   // уже открытый раздел не перезапускаем
+      else show(s);
+    });
+    document.addEventListener('wheel', function (e) {
+      if (!e.deltaY || now() - wheelAt < 250) return;   // один щелчок колеса — один шаг
+      wheelAt = now();
+      onKey(e.deltaY < 0 ? KEY.UP : KEY.DOWN);
+    });
+  }
 
   /* Ушли в YouTube/браузер и вернулись — вернуть/снова отключить заставку, остановить плеер. */
   document.addEventListener('visibilitychange', function () {
@@ -871,11 +901,11 @@
   $('sndTopic').textContent = topic ? topic.substr(0, 12) + '…' : 'не задан';
   tickClock(); renderWeather(); renderRates(); renderHist(); renderLog(); applyHome(); fetchTomorrow();
   show('clock');
-  fetchWeather(); fetchRates(); poll();
+  fetchWeather(); fetchRates();
   setInterval(tickClock, 1000);
   setInterval(fetchWeather, 30 * 60 * 1000);
   setInterval(fetchRates, 60 * 60 * 1000);
   setInterval(fetchTomorrow, 60 * 60 * 1000);   // раз в час: сменилась дата — новый запрос, иначе только пересчёт отсчёта
   setInterval(burnShift, 5 * 60 * 1000);
-  setInterval(poll, 10000);
+  if (ORDER.indexOf('send') >= 0) { poll(); setInterval(poll, 10000); }   // «На ТВ» скрыт — канал не опрашиваем
 })();

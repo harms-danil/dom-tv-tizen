@@ -43,7 +43,7 @@ Task {
             t = CMTimeAdd(t, piece)
         }
 
-        try? FileManager.default.removeItem(at: outURL)
+        unlink(outURL.path)   // не removeItem: тот удалил бы и папку, если вместо файла указали её
         guard let exp = AVAssetExportSession(asset: comp, presetName: AVAssetExportPreset1280x720) else { fail("нет экспорта") }
         exp.outputURL = outURL
         exp.outputFileType = .mp4

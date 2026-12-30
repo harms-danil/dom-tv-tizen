@@ -206,9 +206,10 @@
     return '0°';
   };
 
-  /* Детерминированный «дрейф» по эллипсу: |x|,|y| ≤ 12 px. */
-  M.burnOffset = function (step) {
-    return { x: Math.round(12 * Math.sin(step * 0.9)), y: Math.round(12 * Math.cos(step * 1.3)) };
+  /* Детерминированный «дрейф» по эллипсу: |x|,|y| ≤ amp (12 px). */
+  M.burnOffset = function (step, amp) {
+    amp = amp || 12;
+    return { x: Math.round(amp * Math.sin(step * 0.9)), y: Math.round(amp * Math.cos(step * 1.3)) };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else root.Clock = M;
